@@ -67,6 +67,8 @@ class Discussion < ApplicationRecord
   validates_presence_of :title, :author
   validates :title, length: { maximum: 150 }
   validates :description, length: { maximum: AppConfig.app_features[:max_message_length] }
+  validates :case_stage, inclusion: { in: RecognitionGate::STAGES }
+  validate :case_stage_transition_is_allowed, if: :will_save_change_to_case_stage?
 
   is_mentionable  on: :description
   is_translatable on: %i[title description], load_via: :find_by_key!, id_field: :key
@@ -82,6 +84,7 @@ class Discussion < ApplicationRecord
 
   has_many :polls, primary_key: :topic_id, foreign_key: :topic_id, dependent: :destroy
   has_many :active_polls, -> { where(closed_at: nil) }, class_name: 'Poll', primary_key: :topic_id, foreign_key: :topic_id
+  has_many :recognition_statements, dependent: :destroy
 
   has_many :topic_readers, through: :topic
   has_many :readers, -> { merge TopicReader.active }, through: :topic_readers, source: :user
@@ -163,6 +166,58 @@ class Discussion < ApplicationRecord
 
   def is_new_version?
     (%w[title description] & changes.keys).any? || topic&.private_changed?
+  end
+
+  def can_create_proposal?
+    RecognitionGate.new(case_stage).can_create_proposal?
+  end
+
+  # Advance only after both parties have confirmed the other's reflection. The
+  # gate re-reads the statements so a confirmation committed by the caller is
+  # visible without relying on a stale association cache.
+  def advance_to_discernment_proposals!
+    return true if case_stage == RecognitionGate::STAGE_DISCERNMENT_PROPOSALS
+    return false unless case_stage == RecognitionGate::STAGE_DEEP_LISTENING
+
+    gate = RecognitionGate.new(case_stage)
+    statements = recognition_statements.reload.map(&:gate_attributes)
+    return false unless gate.mutual_recognition_complete?(statements)
+
+    update!(case_stage: RecognitionGate::STAGE_DISCERNMENT_PROPOSALS)
+    true
+  end
+
+  # Legal crystallisation starts only after the proposal stage. Callers decide
+  # which passed or accepted proposals belong in the legal record.
+  def advance_to_legal_crystallization!
+    gate = RecognitionGate.new(case_stage)
+    return true if case_stage == RecognitionGate::STAGE_LEGAL_CRYSTALLIZATION
+    return false unless gate.can_transition_to?(RecognitionGate::STAGE_LEGAL_CRYSTALLIZATION)
+
+    update!(case_stage: RecognitionGate::STAGE_LEGAL_CRYSTALLIZATION)
+    true
+  end
+
+  private
+
+  def case_stage_transition_is_allowed
+    if new_record?
+      errors.add(:case_stage, :invalid) unless case_stage == RecognitionGate::STAGE_DEEP_LISTENING
+      return
+    end
+
+    previous_stage, next_stage = will_save_change_to_case_stage
+    unless RecognitionGate.new(previous_stage).can_transition_to?(next_stage)
+      errors.add(:case_stage, :invalid)
+      return
+    end
+
+    return unless next_stage == RecognitionGate::STAGE_DISCERNMENT_PROPOSALS
+
+    statements = recognition_statements.reload.map(&:gate_attributes)
+    unless RecognitionGate.new(previous_stage).mutual_recognition_complete?(statements)
+      errors.add(:case_stage, "requires mutual confirmation of reflections")
+    end
   end
 
 end

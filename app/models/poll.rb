@@ -67,7 +67,11 @@ class Poll < ApplicationRecord
 
   set_custom_fields :meeting_duration,
                     :time_zone,
-                    :can_respond_maybe
+                    :can_respond_maybe,
+                    :amount,
+                    :currency,
+                    :due_date,
+                    :sla_extension_days
 
   TEMPLATE_DEFAULT_FIELDS = %w[
     poll_option_name_format
@@ -317,6 +321,17 @@ class Poll < ApplicationRecord
   before_update :recheck_configuration_changes, if: -> { changes.keys.intersect?(%w[anonymous poll_type hide_results]) }
   after_update :convert_unopened_electorate, if: :saved_change_to_anonymous?
   after_update :synchronize_stance_weights_after_vote_weights_change
+  after_update_commit :notify_recognition_proposal_passed, if: :closed_proposal_just_now?
+
+  # Proposal closure is the "poll passed" point Loomio has today. The webhook
+  # runs after commit so a failed external call can never roll back the result.
+  def closed_proposal_just_now?
+    poll_type == "proposal" && saved_change_to_closed_at? && closed_at.present?
+  end
+
+  def notify_recognition_proposal_passed
+    RecognitionWebhookService.proposal_passed!(self)
+  end
 
   # Move the electorate between its two storage formats before opening. Check
   # the storage invariants here as well as in validation, before changing rows.

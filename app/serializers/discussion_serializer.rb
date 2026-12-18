@@ -11,6 +11,7 @@ class DiscussionSerializer < ApplicationSerializer
              :created_at,
              :updated_at,
              :context_changed_at,
+             :case_stage,
              :versions_count,
              :attachments,
              :link_previews,

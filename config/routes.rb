@@ -320,7 +320,11 @@ Rails.application.routes.draw do
         get :timeline, on: :collection
       end
 
-      resources :discussions, only: [:show, :create, :update]
+      resources :discussions, only: [:show, :create, :update] do
+        post 'recognition/narratives', to: 'recognition_statements#create_narrative', as: :recognition_narratives
+        post 'recognition/reflections', to: 'recognition_statements#create_reflection', as: :recognition_reflections
+        post 'recognition/reflections/:reflection_id/confirm', to: 'recognition_statements#confirm_reflection', as: :confirm_recognition_reflection
+      end
 
       resources :discussion_templates, only: [:create, :index, :show, :update, :destroy] do
         collection do

@@ -10,6 +10,10 @@ class PollSerializer < ApplicationSerializer
              :anonymous_ballot_submitted,
              :voter_has_access,
              :can_respond_maybe,
+             :amount,
+             :currency,
+             :due_date,
+             :sla_extension_days,
              :chart_type,
              :chart_column,
              :closed_at,
@@ -91,6 +95,10 @@ class PollSerializer < ApplicationSerializer
     :author_id,
     :anonymous,
     :can_respond_maybe,
+    :amount,
+    :currency,
+    :due_date,
+    :sla_extension_days,
     :closed_at,
     :closing_at,
     :created_at,
@@ -209,7 +217,7 @@ class PollSerializer < ApplicationSerializer
     # A known-missing cache entry means the poll has no such voters.
     voter_ids_uncast = cache_fetch(:voter_ids_uncast_by_poll_id, object.id) { object.voters_uncast.ids } || []
     voter_ids_none_of_the_above = cache_fetch(:voter_ids_none_of_the_above_by_poll_id, object.id) { object.voters_none_of_the_above.ids } || []
-    PollService.calculate_results(
+    rows = PollService.calculate_results(
       object, poll_options,
       voter_ids_uncast: voter_ids_uncast,
       voter_ids_none_of_the_above: voter_ids_none_of_the_above,
@@ -217,6 +225,12 @@ class PollSerializer < ApplicationSerializer
       vote_weight_uncast: vote_weight_uncast,
       vote_weight_none_of_the_above: vote_weight_none_of_the_above
     )
+    return rows unless quaker_consent_labels?
+
+    rows.map do |row|
+      label = RecognitionGate.quaker_label_for(row[:name])
+      label ? row.merge(name: label) : row
+    end
   end
 
   def include_results?
@@ -305,7 +319,16 @@ class PollSerializer < ApplicationSerializer
   end
 
   def poll_option_names
-    cache_fetch(:poll_options_by_poll_id, object.id) { poll_options }.map(&:name)
+    names = cache_fetch(:poll_options_by_poll_id, object.id) { poll_options }.map(&:name)
+    return names unless quaker_consent_labels?
+
+    names.map { |name| RecognitionGate.quaker_label_for(name) || name }
+  end
+
+  def quaker_consent_labels?
+    object.poll_type == "proposal" &&
+      object.poll_option_name_format != "i18n" &&
+      object.topic&.topicable.is_a?(Discussion)
   end
 
   def include_mentioned_usernames?

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_19_000000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_20_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "hstore"
@@ -238,6 +238,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_19_000000) do
     t.datetime "updated_at"
     t.integer "versions_count", default: 0
     t.datetime "context_changed_at"
+    t.string "case_stage", default: "deep_listening", null: false
     t.index ["author_id"], name: "index_discussions_on_author_id"
     t.index ["created_at"], name: "index_discussions_on_created_at"
     t.index ["discarded_at"], name: "index_discussions_on_discarded_at", where: "(discarded_at IS NULL)"
@@ -246,6 +247,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_19_000000) do
     t.index ["tags"], name: "index_discussions_on_tags", using: :gin
     t.index ["template"], name: "index_discussions_on_template", where: "(template IS TRUE)"
     t.index ["topic_id"], name: "index_discussions_on_topic_id"
+    t.check_constraint "case_stage IN ('deep_listening', 'discernment_proposals', 'legal_crystallization')", name: "discussions_case_stage"
   end
 
   create_table "email_suppressions", force: :cascade do |t|
@@ -925,6 +927,26 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_19_000000) do
     t.index ["user_id"], name: "index_reactions_on_user_id"
   end
 
+  create_table "recognition_statements", force: :cascade do |t|
+    t.text "body", null: false
+    t.datetime "confirmed_at"
+    t.integer "confirmed_by_id"
+    t.datetime "created_at", null: false
+    t.integer "discussion_id", null: false
+    t.string "kind", null: false
+    t.integer "target_id"
+    t.datetime "updated_at", null: false
+    t.integer "user_id", null: false
+    t.index ["confirmed_by_id"], name: "index_recognition_statements_on_confirmed_by_id"
+    t.index ["discussion_id", "kind"], name: "index_recognition_statements_on_discussion_id_and_kind"
+    t.index ["target_id"], name: "index_recognition_statements_on_target_id"
+    t.index ["user_id"], name: "index_recognition_statements_on_user_id"
+    t.check_constraint "kind IN ('narrative', 'reflection')", name: "recognition_statements_kind"
+    t.check_constraint "(kind = 'narrative' AND target_id IS NULL) OR (kind = 'reflection' AND target_id IS NOT NULL)", name: "recognition_statements_target"
+    t.check_constraint "kind = 'reflection' OR (confirmed_at IS NULL AND confirmed_by_id IS NULL)", name: "recognition_statements_confirmation_kind"
+    t.check_constraint "(confirmed_at IS NULL AND confirmed_by_id IS NULL) OR (confirmed_at IS NOT NULL AND confirmed_by_id IS NOT NULL)", name: "recognition_statements_confirmation_complete"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "ip_address"
@@ -1523,6 +1545,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_19_000000) do
   add_foreign_key "polls", "topics", deferrable: :deferred
   add_foreign_key "push_subscriptions", "sessions", on_delete: :cascade
   add_foreign_key "push_subscriptions", "users", on_delete: :cascade
+  add_foreign_key "recognition_statements", "discussions", on_delete: :cascade
+  add_foreign_key "recognition_statements", "users", column: "confirmed_by_id", on_delete: :nullify
+  add_foreign_key "recognition_statements", "users", on_delete: :cascade
   add_foreign_key "sessions", "users"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
   add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

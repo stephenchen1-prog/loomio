@@ -43,6 +43,15 @@ class PollService
   def self.create(params:, actor:, &on_topic_item)
     poll = build(params: params, actor: actor)
     actor.ability.authorize!(:create, poll)
+
+    # Polls in a discussion are the proposal step of the recognition case.
+    # The service is the shared entry point for the user and server APIs, so
+    # putting the guard here closes both paths instead of only one controller.
+    discussion = poll.topic&.topicable
+    if discussion.is_a?(Discussion) && !RecognitionGate.new(discussion.case_stage).can_create_proposal?
+      raise RecognitionGate::ProposalLocked
+    end
+
     AttachmentPermissionService.authorize!(record: poll, actor: actor)
     poll.tags_pending = TagService.permitted_tag_names(poll.group, poll.tags_pending, actor)
     return poll unless TopicService.validate_topicable(poll)
