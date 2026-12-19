@@ -17,7 +17,7 @@ class RecognitionGate
   QUAKER_LABELS = {
     "agree" => "Unity/Agree",
     "abstain" => "Stand Aside",
-    "disagree" => "Concern (Needs Refinement)"
+    "disagree" => "Needs Refinement"
   }.freeze
 
   class InvalidTransition < StandardError; end

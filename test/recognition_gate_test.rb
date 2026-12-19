@@ -105,7 +105,7 @@ class RecognitionGateTest < Minitest::Test
   def test_quaker_labels_are_presentation_mappings_only
     assert_equal "Unity/Agree", RecognitionGate.quaker_label_for("Agree")
     assert_equal "Stand Aside", RecognitionGate.quaker_label_for("abstain")
-    assert_equal "Concern (Needs Refinement)", RecognitionGate.quaker_label_for(" DISAGREE ")
+    assert_equal "Needs Refinement", RecognitionGate.quaker_label_for(" DISAGREE ")
     assert_nil RecognitionGate.quaker_label_for("Block")
   end
 end
