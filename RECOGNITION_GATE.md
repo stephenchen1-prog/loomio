@@ -1,10 +1,16 @@
 # Recognition Gate
 
 This branch, `recognition-gate`, adds a two-party reflective-verification
-phase to Loomio discussions, inspired by Quaker business practice. A discussion
-starts in `deep_listening`; proposals (conservatively, any poll attached to the
-discussion) are locked until both parties have written a narrative, written a
-summary of the other side's narrative, and confirmed that summary is accurate.
+phase to Loomio discussions. A discussion starts in `deep_listening`; proposals
+(conservatively, any poll attached to the discussion) are locked until both
+parties have written a narrative, written a summary of the other side's
+narrative, and confirmed that summary is accurate.
+
+The listening pattern and the consent vocabulary are adapted, with respect,
+from the practice of Friends (Quaker) meetings. This is a software feature, not
+a Quaker process, not a clearness committee, and it is not affiliated with or
+endorsed by any Friends body. The word `Concern` is left to its meaning in
+Quaker business practice and is not used as a product label.
 
 ## Summary of changes
 
@@ -53,7 +59,7 @@ Rails, ActiveSupport, or database dependency. It owns:
   other party);
 - `advance_after_confirmations!`, which enters `discernment_proposals` after
   both directions have been confirmed;
-- the Quaker consent presentation mapping.
+- the consent presentation mapping adapted from Friends' practice.
 
 `RecognitionStatement` stores narratives and reflections. It validates kind,
 requires a narrative target for reflections, rejects self-reflection, and
