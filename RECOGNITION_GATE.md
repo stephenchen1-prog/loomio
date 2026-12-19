@@ -1,13 +1,26 @@
-# Recognition Gate (Loomio prototype fork)
+# Recognition Gate
 
-This branch, `recognition-gate`, adds a Quaker-style deep-listening phase to
-Loomio discussions. A discussion starts in `deep_listening`; financial polls
-(and, conservatively, any poll attached to that discussion) are locked until
-two parties have completed a mutual reflective-verification loop.
+This branch, `recognition-gate`, adds a two-party reflective-verification
+phase to Loomio discussions, inspired by Quaker business practice. A discussion
+starts in `deep_listening`; proposals (conservatively, any poll attached to the
+discussion) are locked until both parties have written a narrative, written a
+summary of the other side's narrative, and confirmed that summary is accurate.
 
-The fork was cloned shallowly from `https://github.com/loomio/loomio`. No
-upstream publishing or outbound webhook delivery was performed while building
-it.
+## Summary of changes
+
+- New migration adds a `case_stage` column to `discussions` and a
+  `recognition_statements` table for narratives, reflective summaries and their
+  confirmations.
+- A Rails-free state machine (`lib/recognition_gate.rb`) owns the three stages
+  and the permission to create proposals.
+- Three authenticated API endpoints let participants post narratives, post
+  reflective summaries, and confirm a summary.
+- Proposal creation through `PollService.create` is blocked during
+  `deep_listening` with a `403`; both the browser API and the user API are
+  covered because the guard lives in the service.
+- Proposal option labels are mapped for presentation (no change to stored
+  votes or tallies).
+- A closed unanimously-agreed proposal can post a `proposal_passed` webhook.
 
 ## Migration
 
@@ -112,16 +125,17 @@ hit it. Polls not attached to a discussion, and discussions after the gate
 opens, are unaffected. All poll types in a gated discussion are conservatively
 blocked while the case is in deep listening.
 
-## Quaker consent labels
+## Consent labels
 
 `RecognitionGate::QUAKER_LABELS` maps Loomio's proposal option names to
-presentation labels:
+presentation labels. `Concern` is intentionally not used for the third option
+so the term keeps its meaning in Quaker business practice:
 
 | Loomio option | Display label |
 | --- | --- |
 | `agree` / `Agree` | `Unity/Agree` |
 | `abstain` / `Abstain` | `Stand Aside` |
-| `disagree` / `Disagree` | `Concern (Needs Refinement)` |
+| `disagree` / `Disagree` | `Needs Refinement` |
 
 `PollOptionSerializer`, `PollSerializer#results`, and
 `PollSerializer#poll_option_names` apply the mapping only when:
