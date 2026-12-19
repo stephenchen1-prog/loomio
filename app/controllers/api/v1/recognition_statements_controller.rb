@@ -30,7 +30,7 @@ class Api::V1::RecognitionStatementsController < Api::V1::RestfulController
   def confirm_reflection
     return render_phase_closed unless deep_listening?
 
-    reflection = @discussion.recognition_statements.reflections.find(params[:reflection_id])
+    reflection = @discussion.recognition_statements.reflective_summaries.find(params[:reflection_id])
     return render json: { error: "Reflection has already been confirmed" }, status: :unprocessable_entity if reflection.confirmed_at
 
     confirmed = false

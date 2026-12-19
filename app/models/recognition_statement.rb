@@ -14,7 +14,7 @@ class RecognitionStatement < ApplicationRecord
   validate :confirmation_matches_the_narrative_author
 
   scope :narratives, -> { where(kind: "narrative") }
-  scope :reflections, -> { where(kind: "reflection") }
+  scope :reflective_summaries, -> { where(kind: "reflection") }
 
   def narrative?
     kind == "narrative"
